@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>String Art Navigator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Crimson+Pro:ital,wght@0,300;0,400;1,300&display=swap');
+
+  :root {
+    --gold: #c9a84c;
+    --gold-light: #e8cc80;
+    --gold-dim: #7a6130;
+    --bg-deep: #0a0806;
+    --bg-mid: #13100a;
+    --bg-card: #1c1710;
+    --text: #e8dcc8;
+    --text-dim: #8a7a60;
+    --red: #c04040;
+    --green: #5a9a6a;
+    --blue: #4a80b0;
+    --glow: rgba(201,168,76,0.18);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text);
+    font-family: 'Crimson Pro', serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 30px 20px 60px;
+    overflow-x: hidden;
+  }
+
+  /* decorative top border */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--gold), var(--gold-light), var(--gold), transparent);
+  }
+
+  h1 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(1.4rem, 4vw, 2.2rem);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--gold-light);
+    text-align: center;
+    margin-bottom: 4px;
+    text-shadow: 0 0 30px var(--glow);
+  }
+
+  .subtitle {
+    font-size: 0.95rem;
+    color: var(--text-dim);
+    letter-spacing: 0.06em;
+    font-style: italic;
+    text-align: center;
+    margin-bottom: 36px;
+  }
+
+  /* ── UPLOAD ZONE ── */
+  #upload-zone {
+    width: 100%;
+    max-width: 520px;
+    border: 1.5px dashed var(--gold-dim);
+    border-radius: 12px;
+    padding: 36px 24px;
+    text-align: center;
+    background: var(--bg-card);
+    cursor: pointer;
+    transition: border-color 0.3s, background 0.3s;
+    margin-bottom: 24px;
+  }
+  #upload-zone:hover, #upload-zone.drag-over {
+    border-color: var(--gold);
+    background: #221d12;
+  }
+  #upload-zone .icon { font-size: 2.6rem; margin-bottom: 10px; }
+  #upload-zone p { color: var(--text-dim); font-size: 1rem; }
+  #upload-zone strong { color: var(--gold); }
+  #file-input { display: none; }
+
+  /* ── MAIN APP ── */
+  #app {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    width: 100%;
+    max-width: 560px;
+  }
+
+  /* progress bar */
+  .progress-wrap {
+    width: 100%;
+    background: var(--bg-card);
+    border-radius: 8px;
+    border: 1px solid #2a2218;
+    padding: 14px 18px;
+  }
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    letter-spacing: 0.05em;
+    margin-bottom: 8px;
+  }
+  .progress-bar-track {
+    height: 6px;
+    background: #2a2218;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold-dim), var(--gold));
+    border-radius: 3px;
+    transition: width 0.4s ease;
+    width: 0%;
+  }
+
+  /* number display */
+  .number-card {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid #2a2218;
+    border-radius: 14px;
+    padding: 28px 24px;
+    text-align: center;
+    position: relative;
+    box-shadow: 0 4px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(201,168,76,0.06);
+  }
+  .number-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    background: linear-gradient(135deg, rgba(201,168,76,0.08), transparent) border-box;
+    -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+    pointer-events: none;
+  }
+  .step-label {
+    font-family: 'Cinzel', serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    color: var(--gold-dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .current-number {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(3.5rem, 12vw, 5.5rem);
+    font-weight: 700;
+    color: var(--gold-light);
+    line-height: 1;
+    text-shadow: 0 0 40px rgba(201,168,76,0.35);
+    transition: all 0.25s ease;
+  }
+  .current-number.flash {
+    color: #fff;
+    text-shadow: 0 0 60px var(--gold), 0 0 20px var(--gold-light);
+  }
+  .arrow-row {
+    margin-top: 12px;
+    font-size: 0.9rem;
+    color: var(--text-dim);
+    display: flex;
+    justify-content: center;
+    gap: 28px;
+    letter-spacing: 0.04em;
+  }
+  .arrow-row span { opacity: 0.5; }
+  .arrow-row .prev-num { color: var(--text-dim); }
+  .arrow-row .next-num { color: var(--text-dim); }
+
+  /* buttons */
+  .btn-row {
+    display: flex;
+    gap: 12px;
+    width: 100%;
+  }
+  button {
+    font-family: 'Crimson Pro', serif;
+    cursor: pointer;
+    border: none;
+    border-radius: 10px;
+    transition: all 0.2s;
+    font-size: 1rem;
+    letter-spacing: 0.05em;
+  }
+  button:active { transform: scale(0.96); }
+
+  .btn-nav {
+    flex: 1;
+    padding: 14px 10px;
+    font-size: 1.05rem;
+    font-weight: 400;
+    background: var(--bg-card);
+    color: var(--gold-light);
+    border: 1px solid var(--gold-dim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .btn-nav:hover { background: #221d12; border-color: var(--gold); }
+  .btn-nav:disabled { opacity: 0.3; cursor: not-allowed; }
+  .btn-nav .key-hint {
+    font-size: 0.7rem;
+    background: #2a2218;
+    border: 1px solid var(--gold-dim);
+    border-radius: 4px;
+    padding: 1px 6px;
+    color: var(--gold-dim);
+    letter-spacing: 0.08em;
+  }
+
+  .btn-mic {
+    flex: 1;
+    padding: 14px 10px;
+    font-size: 1.05rem;
+    background: linear-gradient(135deg, #1a1408, #2a1e08);
+    color: var(--gold);
+    border: 1.5px solid var(--gold-dim);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .btn-mic.listening {
+    background: linear-gradient(135deg, #1a0808, #2e1010);
+    border-color: var(--red);
+    color: #ff8080;
+    animation: pulse-mic 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse-mic {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(192,64,64,0.4); }
+    50% { box-shadow: 0 0 0 10px rgba(192,64,64,0); }
+  }
+
+  /* voice status */
+  .voice-status {
+    font-size: 0.88rem;
+    color: var(--text-dim);
+    font-style: italic;
+    min-height: 1.3em;
+    text-align: center;
+    transition: color 0.3s;
+  }
+  .voice-status.heard { color: var(--gold); }
+  .voice-status.error { color: var(--red); }
+
+  /* sequence preview */
+  .sequence-preview {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid #2a2218;
+    border-radius: 10px;
+    padding: 14px 18px;
+    max-height: 110px;
+    overflow: hidden;
+    position: relative;
+  }
+  .sequence-preview::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 40px;
+    background: linear-gradient(transparent, var(--bg-card));
+    pointer-events: none;
+  }
+  .seq-label {
+    font-family: 'Cinzel', serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.18em;
+    color: var(--gold-dim);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .seq-text {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    line-height: 1.7;
+    word-break: break-all;
+  }
+  .seq-text .done { color: #3a3228; text-decoration: line-through; }
+  .seq-text .current { color: var(--gold); font-weight: 600; background: rgba(201,168,76,0.1); border-radius: 3px; padding: 0 2px; }
+
+  /* download buttons */
+  .download-row {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+  }
+  .btn-download {
+    flex: 1;
+    padding: 11px 8px;
+    font-size: 0.9rem;
+    border-radius: 9px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    letter-spacing: 0.04em;
+    transition: all 0.2s;
+    border: 1.5px solid;
+  }
+  .btn-download:active { transform: scale(0.97); }
+  .btn-dl-done {
+    background: #0c180e;
+    color: #7abf8a;
+    border-color: #2e5a38;
+  }
+  .btn-dl-done:hover { background: #0f1f11; border-color: var(--green); }
+  .btn-dl-remain {
+    background: #0d1420;
+    color: #7aaad0;
+    border-color: #2a4a68;
+  }
+  .btn-dl-remain:hover { background: #111b2c; border-color: var(--blue); }
+
+  /* divider */
+  .divider {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold-dim), transparent);
+    opacity: 0.35;
+  }
+
+  /* reset link */
+  .reset-link {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    opacity: 0.6;
+    letter-spacing: 0.04em;
+    background: none;
+    border: none;
+    padding: 0;
+  }
+  .reset-link:hover { opacity: 1; color: var(--red); }
+
+  /* voice commands hint */
+  .hint-box {
+    width: 100%;
+    background: #0f0c07;
+    border: 1px dashed #2a2218;
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    line-height: 1.7;
+  }
+  .hint-box strong { color: var(--gold-dim); font-family: 'Cinzel', serif; font-size: 0.7rem; letter-spacing: 0.15em; }
+  .hint-box code {
+    background: #1c1810;
+    border: 1px solid #2e2618;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: monospace;
+    color: var(--gold);
+    font-size: 0.85em;
+  }
+</style>
+</head>
+<body>
+
+<h1>String Art Navigator</h1>
+<p class="subtitle">Voice-guided sequence reader &nbsp;·&nbsp; Buddha</p>
+
+<!-- UPLOAD -->
+<div id="upload-zone">
+  <div class="icon">📜</div>
+  <p><strong>Click or drag</strong> your sequence .txt file here</p>
+  <p style="margin-top:6px;font-size:0.82rem;">Numbers separated by → will be read one by one</p>
+  <input type="file" id="file-input" accept=".txt">
+</div>
+
+<!-- MAIN APP (hidden until file loaded) -->
+<div id="app">
+
+  <div class="progress-wrap">
+    <div class="progress-label">
+      <span>Progress</span>
+      <span id="progress-text">0 / 0</span>
+    </div>
+    <div class="progress-bar-track">
+      <div class="progress-bar-fill" id="progress-fill"></div>
+    </div>
+  </div>
+
+  <div class="number-card">
+    <div class="step-label">Current Step</div>
+    <div class="current-number" id="current-num">—</div>
+    <div class="arrow-row">
+      <span class="prev-num" id="prev-num">◂ —</span>
+      <span class="next-num" id="next-num">— ▸</span>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-nav" id="btn-back" onclick="goBack()">
+      <span class="key-hint">←</span> Back
+    </button>
+    <button class="btn-mic" id="btn-mic" onclick="toggleMic()">
+      🎤 Listen
+    </button>
+    <button class="btn-nav" id="btn-next" onclick="goNext()">
+      Next <span class="key-hint">→</span>
+    </button>
+  </div>
+
+  <div class="voice-status" id="voice-status">Press 🎤 or use ← → arrow keys</div>
+
+  <div class="sequence-preview">
+    <div class="seq-label">Sequence</div>
+    <div class="seq-text" id="seq-preview"></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="download-row">
+    <button class="btn-download btn-dl-done" onclick="downloadDone()">
+      ✓ Download Read
+    </button>
+    <button class="btn-download btn-dl-remain" onclick="downloadRemaining()">
+      ⬇ Download Remaining
+    </button>
+  </div>
+
+  <div class="hint-box">
+    <strong>Voice Commands</strong><br>
+    Say <code>ha</code> / <code>haa</code> / <code>next</code> to advance &nbsp;·&nbsp;
+    Say <code>back</code> or <code>previous</code> to go back &nbsp;·&nbsp;
+    Say <code>repeat</code> to hear again &nbsp;·&nbsp;
+    Say <code>stop</code> to stop listening
+  </div>
+
+  <button class="reset-link" onclick="resetApp()">✕ Load a different file</button>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────
+let numbers = [];
+let index = 0;
+let recognition = null;
+let isListening = false;
+let speechSynth = window.speechSynthesis;
+let fileName = '';
+
+// ── FILE LOADING ───────────────────────────────────────────────
+const uploadZone = document.getElementById('upload-zone');
+const fileInput  = document.getElementById('file-input');
+
+uploadZone.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => loadFile(e.target.files[0]));
+
+uploadZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  uploadZone.classList.add('drag-over');
+});
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+
+function loadFile(file) {
+  if (!file) return;
+  fileName = file.name.replace(/\.txt$/i, '');
+  const reader = new FileReader();
+  reader.onload = e => {
+    const raw = e.target.result;
+    // parse numbers separated by →, ->, or whitespace
+    numbers = raw.split(/→|->/).map(s => s.trim()).filter(s => /^\d+$/.test(s));
+    if (numbers.length === 0) {
+      alert('No valid numbers found in file. Expected numbers separated by →');
+      return;
+    }
+    index = 0;
+    uploadZone.style.display = 'none';
+    const app = document.getElementById('app');
+    app.style.display = 'flex';
+    update();
+    speak(numbers[index]);
+  };
+  reader.readAsText(file);
+}
+
+// ── NAVIGATION ─────────────────────────────────────────────────
+function goNext() {
+  if (index < numbers.length - 1) {
+    index++;
+    update();
+    speak(numbers[index]);
+  }
+}
+
+function goBack() {
+  if (index > 0) {
+    index--;
+    update();
+    speak(numbers[index]);
+  }
+}
+
+// ── UI UPDATE ──────────────────────────────────────────────────
+function update() {
+  const total = numbers.length;
+  const cur   = numbers[index];
+  const prev  = index > 0 ? numbers[index-1] : null;
+  const next  = index < total-1 ? numbers[index+1] : null;
+
+  document.getElementById('current-num').textContent = cur;
+  document.getElementById('prev-num').textContent   = prev !== null ? `◂ ${prev}` : '◂ —';
+  document.getElementById('next-num').textContent   = next !== null ? `${next} ▸` : '— ▸';
+  document.getElementById('progress-text').textContent = `${index + 1} / ${total}`;
+  document.getElementById('progress-fill').style.width = ((index + 1) / total * 100) + '%';
+
+  document.getElementById('btn-back').disabled = index === 0;
+  document.getElementById('btn-next').disabled = index === total - 1;
+
+  flashNumber();
+  updatePreview();
+}
+
+function flashNumber() {
+  const el = document.getElementById('current-num');
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 300);
+}
+
+function updatePreview() {
+  const preview = document.getElementById('seq-preview');
+  const start = Math.max(0, index - 4);
+  const end   = Math.min(numbers.length, index + 12);
+  let html = '';
+  if (start > 0) html += '<span style="color:#3a3228">… </span>';
+  for (let i = start; i < end; i++) {
+    if (i < index)      html += `<span class="done">${numbers[i]}</span> → `;
+    else if (i === index) html += `<span class="current">${numbers[i]}</span>`;
+    else                html += ` → <span>${numbers[i]}</span>`;
+  }
+  if (end < numbers.length) html += ' <span style="color:#3a3228">…</span>';
+  preview.innerHTML = html;
+}
+
+// ── SPEECH SYNTHESIS ───────────────────────────────────────────
+function speak(text) {
+  if (!speechSynth) return;
+  speechSynth.cancel();
+  const utt = new SpeechSynthesisUtterance(String(text));
+  utt.rate  = 0.92;
+  utt.pitch = 1.0;
+  utt.lang  = 'en-IN';
+  speechSynth.speak(utt);
+}
+
+// ── SPEECH RECOGNITION ─────────────────────────────────────────
+function setupRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) return null;
+  const r = new SpeechRecognition();
+  r.lang = 'en-IN';
+  r.continuous = true;
+  r.interimResults = false;
+
+  let lastCommandTime = 0;
+  r.onresult = e => {
+    // only process final results
+    if (!e.results[e.resultIndex].isFinal) return;
+    // debounce: ignore if same command fired within 800ms
+    const now = Date.now();
+    if (now - lastCommandTime < 800) return;
+    lastCommandTime = now;
+
+    const transcript = e.results[e.resultIndex][0].transcript.trim().toLowerCase();
+    if (!transcript) return;
+    setVoiceStatus('Heard: "' + transcript + '"', 'heard');
+    handleVoiceCommand(transcript);
+    setTimeout(() => {
+      if (isListening) setVoiceStatus('Listening… say ha, next, or back');
+    }, 1800);
+  };
+  r.onerror = e => {
+    if (e.error === 'not-allowed') {
+      setVoiceStatus('Microphone access denied.', 'error');
+      stopMic();
+    } else if (e.error === 'no-speech' || e.error === 'aborted') {
+      // silent — let onend handle restart
+    } else {
+      setVoiceStatus('Mic error: ' + e.error, 'error');
+    }
+  };
+  let restarting = false;
+  r.onend = () => {
+    if (!isListening || restarting) return;
+    restarting = true;
+    setTimeout(() => {
+      restarting = false;
+      if (isListening) {
+        try { r.start(); } catch(err) {}
+      }
+    }, 200);
+  };
+  return r;
+}
+
+function handleVoiceCommand(t) {
+  if (/(next|forward|ahead|proceed|\bha\b|\bhaa\b)/.test(t)) {
+    goNext();
+  } else if (/(back|previous|prev|\bbefore\b|last|undo|return)/.test(t)) {
+    goBack();
+  } else if (/(repeat|again|replay)/.test(t)) {
+    speak(numbers[index]);
+  } else if (/(stop|quit|done|pause|exit|close)/.test(t)) {
+    stopMic();
+  }
+}
+
+function toggleMic() {
+  if (isListening) stopMic(); else startMic();
+}
+
+function startMic() {
+  if (!recognition) recognition = setupRecognition();
+  if (!recognition) {
+    setVoiceStatus('Speech recognition not supported in this browser.', 'error');
+    return;
+  }
+  // Request mic permission once upfront, then start recognition
+  navigator.mediaDevices.getUserMedia({ audio: true })
+    .then(stream => {
+      // Permission granted — stop raw stream, let recognition manage mic
+      stream.getTracks().forEach(t => t.stop());
+      isListening = true;
+      document.getElementById('btn-mic').textContent = '🎤 Listening…';
+      document.getElementById('btn-mic').classList.add('listening');
+      setVoiceStatus('Listening… say ha, next, or back');
+      try { recognition.start(); } catch(e) {}
+    })
+    .catch(() => {
+      setVoiceStatus('Microphone access denied.', 'error');
+    });
+}
+
+function stopMic() {
+  if (recognition) recognition.stop();
+  isListening = false;
+  document.getElementById('btn-mic').textContent = '🎤 Listen';
+  document.getElementById('btn-mic').classList.remove('listening');
+  setVoiceStatus('Press 🎤 or use ← → arrow keys');
+}
+
+function setVoiceStatus(msg, cls = '') {
+  const el = document.getElementById('voice-status');
+  el.textContent = msg;
+  el.className = 'voice-status ' + cls;
+}
+
+// ── KEYBOARD ───────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'n' || e.key === 'N') goNext();
+  if (e.key === 'ArrowLeft'  || e.key === 'b' || e.key === 'B') goBack();
+  if (e.key === 'r' || e.key === 'R') speak(numbers[index]);
+  if (e.key === 'm' || e.key === 'M') toggleMic();
+});
+
+// ── DOWNLOADS ──────────────────────────────────────────────────
+function downloadDone() {
+  if (index === 0) { alert('No numbers read yet.'); return; }
+  const done = numbers.slice(0, index + 1).join(' → ');
+  triggerDownload(done, (fileName || 'sequence') + '_read.txt');
+}
+
+function downloadRemaining() {
+  if (index >= numbers.length - 1) { alert('All numbers have been read.'); return; }
+  const remaining = numbers.slice(index + 1).join(' → ');
+  triggerDownload(remaining, (fileName || 'sequence') + '_remaining.txt');
+}
+
+function triggerDownload(text, name) {
+  const blob = new Blob([text], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ── RESET ──────────────────────────────────────────────────────
+function resetApp() {
+  stopMic();
+  speechSynth.cancel();
+  numbers = [];
+  index = 0;
+  fileInput.value = '';
+  document.getElementById('app').style.display = 'none';
+  uploadZone.style.display = '';
+}
+</script>
+</body>
+</html>
